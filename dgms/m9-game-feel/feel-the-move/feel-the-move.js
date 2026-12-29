@@ -17,7 +17,14 @@
   const halfH = a => S / 2 * (Math.abs(Math.cos(a)) + Math.abs(Math.sin(a)));   // half the height of a turned square
 
   /* ---------- drawing helpers, in a tile's 200 x 136 frame ---------- */
+  let CAP = null, JUICE = null;
   function box(g, cx, cy, a = 0, sx = 1, sy = 1, s = S) {
+    if (CAP) { if (!CAP.length) CAP.push([cx, cy, a, sx, sy]); return; }
+    if (JUICE) {   // the automatic squash, stretch and air tilt, applied to the body only, bottom edge kept on the floor
+      const j = JUICE; JUICE = null;
+      cy += s / 2 * sy * (1 - j.sy) * Math.cos(a); a += j.a; sx *= j.sx; sy *= j.sy;
+      if (j.trail) j.trail.forEach(([px, py, pa, psx, psy], i) => { g.save(); g.globalAlpha *= .1 + .05 * i; box(g, px, py, pa, psx, psy, s); g.restore(); });
+    }
     g.save(); g.translate(cx, cy); g.rotate(a); g.scale(sx, sy);
     g.fillStyle = BLUE; g.strokeStyle = NAVY; g.lineWidth = 1.6 / Math.sqrt(sx * sy); g.lineJoin = 'round';
     g.beginPath(); g.rect(-s / 2, -s / 2, s, s); g.fill(); g.stroke(); g.restore();
@@ -37,14 +44,21 @@
     for (let y = 8; y < LH; y += 30) { g.moveTo(4, y); g.lineTo(LW - 4, y); }
     g.stroke();
   }
-  function dust(g, x, y, age, dir = 0, n = 3) {   // puffs that grow and fade, age in seconds since the event
-    if (age < 0 || age > .45) return; const k = age / .45;
-    for (let i = 0; i < n; i++) {
-      const o = (i - (n - 1) / 2);
-      g.fillStyle = `rgba(160,140,100,${.5 * (1 - k)})`;
-      g.beginPath(); g.arc(x + o * (6 + 7 * k) + dir * 12 * k, y - 3 - 5 * k * (1 + (i % 2)), 2.5 + 4 * k, 0, TAU); g.fill();
-    }
+  const nz = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
+  const nodust = () => {};   // events are found and dusted automatically by juiced() below
+  // one dust particle, a pure function of its age: it bursts out, slows, rises a little, grows and fades
+  function mote(g, x, y, age, seed, bias = 0, life = .6, power = 1) {
+    if (age < 0 || age > life) return;
+    const r1 = nz(seed, 1), r2 = nz(seed, 2), r3 = nz(seed, 3), q = age / life;
+    const ang = -Math.PI * (.02 + .96 * r1), sp = (30 + 75 * r2) * power;
+    const k = (1 - Math.exp(-age * 6)) / 6;
+    const px = x + (Math.cos(ang) * sp + bias * 40 * power) * k, py = y + Math.sin(ang) * sp * .55 * k - 7 * age;
+    const sz = (1.6 + 4.2 * r3) * (.75 + q * 1.1) * Math.min(1.3, .8 + power * .35);
+    const al = 1 - q * q; g.fillStyle = r3 < .16 ? `rgba(40,38,48,${.85 * al})` : r3 < .55 ? `rgba(120,111,96,${.62 * al})` : `rgba(170,160,140,${.55 * al})`;
+    g.beginPath(); g.arc(px, py, sz, 0, TAU); g.fill();
   }
+  function burst(g, x, y, age, seed, n = 12, power = 1, bias = 0) { for (let i = 0; i < n; i++) mote(g, x + (nz(seed, i + 9) - .5) * 20, y, age, seed * 31 + i, bias, .45 + .3 * nz(seed, i + 40), power); }
+  function dust(g, x, y, age, dir = 0, n = 3) { burst(g, x, y, age, Math.round(x * 7 + y), n * 3, .8, dir * .6); }
   function sparks(g, x, y, u) {
     g.strokeStyle = C.gold; g.lineWidth = 1.6; g.lineCap = 'round';
     for (let i = 0; i < 3; i++) { const a = Math.PI + .5 + i * .45 + Math.sin(u * 40 + i) * .25, r = 5 + 4 * frac(u * 7 + i * .3); g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * r, y - Math.abs(Math.sin(a)) * r); g.stroke(); }
@@ -69,6 +83,7 @@
         const w = Math.sin(k * Math.PI), side = h + Math.PI / 2;
         x += Math.cos(side) * 8 * w; y += Math.sin(side) * 8 * w; sc = 1 - .1 * w;
         g.fillStyle = 'rgba(21,32,68,.35)'; g.beginPath(); g.arc(100 - Math.cos(side) * 6, 68 - Math.sin(side) * 6, 3, 0, TAU); g.fill();
+        for (let i = 0; i < 6; i++) mote(g, 100 - Math.cos(side) * 6, 72 - Math.sin(side) * 6, k * .5 * (.5 + i / 12), Math.round(h * 10) * 7 + i, 0, .45, .45);
       }
       top(g, x, y, h, sc);
     });
@@ -154,7 +169,7 @@
       let x, y = 86;
       if (u < .4) x = 20 + 75 * u;
       else if (u < 1.3) { const k = (u - .4) / .9; x = 50 + (on ? 70 * k + 45 * sm(k) : 70 * k); y = lerp(86, 100, k) + hop(k, 38); }
-      else { const d = u - 1.3; if (on) { x = 165 + 10 * sm(d / .4); y = 100; dust(g, 165, 100, d); } else { x = 120 + 78 * d; y = 100 + 300 * d * d + 15 * d; } }
+      else { const d = u - 1.3; if (on) { x = 165 + 10 * sm(d / .4); y = 100; nodust(g, 165, 100, d); } else { x = 120 + 78 * d; y = 100 + 300 * d * d + 15 * d; } }
       stand(g, x, y);
     });
 
@@ -164,9 +179,9 @@
     (g, u, on) => {
       g.globalAlpha *= fadeIO(u);
       let x, y = 96;
-      if (u < 1) { x = 10 + 55 * u * u; dust(g, 4, 96, u - .05, -1); }
+      if (u < 1) { x = 10 + 55 * u * u; nodust(g, 4, 96, u - .05, -1); }
       else if (u < 1.8) { const k = (u - 1) / .8; x = 65 + (on ? 100 : 35) * k; y = 96 + hop(k, on ? 30 : 22); }
-      else { const d = u - 1.8; if (on) { x = 165 + 12 * sm(d / .4); dust(g, 165, 96, d); } else { x = 100 + 40 * d; y = 96 + 300 * d * d; } }
+      else { const d = u - 1.8; if (on) { x = 165 + 12 * sm(d / .4); nodust(g, 165, 96, d); } else { x = 100 + 40 * d; y = 96 + 300 * d * d; } }
       stand(g, x, y);
     });
 
@@ -177,9 +192,9 @@
       g.globalAlpha *= fadeIO(u, .1);
       const T1 = on ? 1.0 : .6, Hh = on ? 62 : 28, X2 = on ? 70 : 90, land = 1.05 + T1;
       if (u < .8) stand(g, 30 + 100 * u, GY);
-      else if (u < 1.05) { const q = (u - .8) / .25; stand(g, 110 + 8 * sm(q), GY, 1 + .1 * Math.sin(q * Math.PI), 1 - .1 * Math.sin(q * Math.PI)); dust(g, 122, GY, u - .8, 1); }
+      else if (u < 1.05) { const q = (u - .8) / .25; stand(g, 110 + 8 * sm(q), GY, 1 + .1 * Math.sin(q * Math.PI), 1 - .1 * Math.sin(q * Math.PI)); nodust(g, 122, GY, u - .8, 1); }
       else if (u < land) { const k = (u - 1.05) / T1, a = on ? -TAU * sm(k) : 0; box(g, lerp(118, X2, k), GY + hop(k, Hh) - halfH(a), a); }
-      else { const d = u - land; dust(g, X2, GY, d); stand(g, lerp(X2, 30, sm((d - .2) / (2.95 - land))), GY); }
+      else { const d = u - land; nodust(g, X2, GY, d); stand(g, lerp(X2, 30, sm((d - .2) / (2.95 - land))), GY); }
     });
 
   add('chain', 'Jump chaining', 'Give the next jump a bit more height if the player jumps again just as they land.',
@@ -189,7 +204,7 @@
       g.globalAlpha *= fadeIO(u);
       const x = 15 + 170 * u / P, J = on ? [[.3, .55, 16], [.88, .7, 30], [1.61, .95, 56]] : [[.3, .55, 16], [.88, .55, 16], [1.46, .55, 16]];
       let y = GY;
-      J.forEach(([t0, d, h], i) => { const k = (u - t0) / d; if (k >= 0 && k <= 1) y = GY + hop(k, h); if (i === 2 || !on) dust(g, x, GY, u - t0 - d); });
+      J.forEach(([t0, d, h], i) => { const k = (u - t0) / d; if (k >= 0 && k <= 1) y = GY + hop(k, h); if (i === 2 || !on) nodust(g, x, GY, u - t0 - d); });
       stand(g, x, y);
     });
 
@@ -226,9 +241,9 @@
       const sx = 1 + .55 * slideK, sy = 1 - .5 * slideK;
       let x, y = 100;
       if (u < .5) x = 10 + 70 * u;
-      else if (u < 1.1) { x = 45 + 50 * (u - .5) / .6; dust(g, x - 12, 100, frac((u - .5) / .15) * .3, -1, 2); }
+      else if (u < 1.1) { x = 45 + 50 * (u - .5) / .6; nodust(g, x - 12, 100, frac((u - .5) / .15) * .3, -1, 2); }
       else if (on ? u < 1.8 : u < 1.6) { const T1 = on ? .7 : .5, k = (u - 1.1) / T1; x = 95 + (on ? 70 : 17) * k; y = 100 + hop(k, on ? 28 : 20); }
-      else if (on) { const d = u - 1.8; x = 165 + 18 * sm(d / .5); dust(g, 165, 100, d); }
+      else if (on) { const d = u - 1.8; x = 165 + 18 * sm(d / .5); nodust(g, 165, 100, d); }
       else { const d = u - 1.6; x = 112 + 25 * d; y = 100 + 300 * d * d + 30 * d; }
       stand(g, x, y, sx, sy);
     });
@@ -242,10 +257,10 @@
       if (u < 1.2) { const k = (u - .6) / .6, a = Math.PI / 4 * sm(k * 1.4); box(g, 60 + 52 * k, GY + hop(k, 22) - halfH(a), a); return; }
       const d = u - 1.2;
       if (on) {
-        if (d < .8) { const q = d / .8; turned(g, 112 + 70 * q, GY, Math.PI / 4 + 7 * Math.PI / 4 * q); dust(g, 112, GY, d); }
+        if (d < .8) { const q = d / .8; turned(g, 112 + 70 * q, GY, Math.PI / 4 + 7 * Math.PI / 4 * q); nodust(g, 112, GY, d); }
         else stand(g, 182 + 8 * sm((d - .8) / .4), GY);
       } else {
-        dust(g, 112, GY, d);
+        nodust(g, 112, GY, d);
         if (d < .15) turned(g, 112, GY, Math.PI / 4 * (1 - d / .15));
         else if (d < 1.0) stand(g, 112, GY, 1.15, .85);
         else stand(g, 112 + 40 * ((d - 1) / 1) ** 2, GY, 1, 1);
@@ -262,7 +277,7 @@
       if (u < 1.0) { const q = (u - .7) / .3, a = -al * sm(q * 4); box(g, 80 + 30 * q + Math.sin(a) * S / 2, GY - 40 * q - Math.cos(a) * S / 2, a); return; }
       const t = u - 1.0, vx = 95, vy = on ? -147 : 0, y = arcY(GY - 40, vy, 500, t), land = on ? .79 : .4;
       if (t < land) { const a = on ? -al * (1 - sm(t / .6)) : 0; box(g, 110 + vx * t, y - halfH(a), a); }
-      else { const d = t - land, xl = 110 + vx * land; stand(g, xl + 60 * (1 - Math.exp(-d * 3)) * .5, GY); dust(g, xl, GY, d); }
+      else { const d = t - land, xl = 110 + vx * land; stand(g, xl + 60 * (1 - Math.exp(-d * 3)) * .5, GY); nodust(g, xl, GY, d); }
     });
 
   add('landslide', 'Landing slide', 'Slide as you land to go straight under a low opening.',
@@ -274,11 +289,11 @@
       const tf = Math.sqrt(2 * 52 / 600);
       if (u < .4 + tf) { const t = u - .4; return stand(g, 50 + 100 * t, 60 + 300 * t * t); }
       const d = u - .4 - tf, xl = 50 + 100 * tf;
-      dust(g, xl, GY, d);
+      nodust(g, xl, GY, d);
       if (on) {
         const xx = Math.min(192, xl + 100 * d), k = sm(d / .1) * (1 - sm((xx - 178) / 10));
         stand(g, xx, GY, 1 + .6 * k, 1 - .5 * k);
-        if (xx < 178) dust(g, xx - 14, GY, frac(d / .15) * .3, -1, 2);
+        if (xx < 178) nodust(g, xx - 14, GY, frac(d / .15) * .3, -1, 2);
       } else {
         const hit = (110 - xl) / 100;
         if (d < hit) stand(g, xl + 100 * d, GY, d < .1 ? 1.15 : 1, d < .1 ? .85 : 1);
@@ -333,7 +348,7 @@
       if (on) {
         const tl = (220 + Math.sqrt(220 * 220 - 4 * 300 * 24)) / 600;
         if (t < tl) stand(g, 52 + 120 * t, arcY(y0, vy, 600, t));
-        else { const d = t - tl, xl = 52 + 120 * tl; stand(g, xl + 22 * sm(d / .4), 44); dust(g, xl, 44, d); }
+        else { const d = t - tl, xl = 52 + 120 * tl; stand(g, xl + 22 * sm(d / .4), 44); nodust(g, xl, 44, d); }
       } else {
         const tc = (108 - 52) / 120;
         if (t < tc) stand(g, 52 + 120 * t, arcY(y0, vy, 600, t));
@@ -360,11 +375,11 @@
         const vx = R * om * Math.cos(th), vy = -R * om * Math.sin(th), ty = 100 - S / 2;
         const tl = (-vy + Math.sqrt(vy * vy + 2 * 500 * (ty - y0))) / 500;
         if (t < tl) box(g, x0 + vx * t, arcY(y0, vy, 500, t), -th * (1 - sm(t / tl)));
-        else { const d = t - tl, xl = x0 + vx * tl; stand(g, Math.min(190, xl + 14 * sm(d / .3)), 100); dust(g, xl, 100, d); }
+        else { const d = t - tl, xl = x0 + vx * tl; stand(g, Math.min(190, xl + 14 * sm(d / .3)), 100); nodust(g, xl, 100, d); }
       } else {
         const ty = 126 - S / 2, tl = Math.sqrt(2 * (ty - y0) / 500);
         if (t < tl) box(g, x0, arcY(y0, 0, 500, t), -th * (1 - sm(t / tl)));
-        else { stand(g, x0, 126); dust(g, x0, 126, t - tl); }
+        else { stand(g, x0, 126); nodust(g, x0, 126, t - tl); }
       }
     });
 
@@ -384,6 +399,10 @@
       const lean = on ? .5 * bend(u - .12) : 0;
       g.fillStyle = 'rgba(21,32,68,.15)'; g.beginPath(); g.ellipse(100 + lean * 6, 118, 13, 3, 0, 0, TAU); g.fill();
       g.save(); g.translate(100, 118); g.rotate(lean); box(g, 0, -S / 2 - 2, 0, 1.1, 1.1); g.restore();
+      if (on && Math.abs(lean) > .2) for (let k = 0; k < 8; k++) {   // grit thrown off the outside edge in a hard lean
+        const ph = u * 6 + k / 8, age = frac(ph) * .45, sd = Math.floor(ph) * 17 + k;
+        mote(g, 100 - Math.sign(lean) * 12, 120, age, sd, -Math.sign(lean) * .9, .45, .6 * Math.min(1, (Math.abs(lean) - .2) * 4));
+      }
     });
 
   add('wallrun', 'Wall run', 'Run along a wall to cross a gap, then jump off it to the far side.',
@@ -401,7 +420,7 @@
         return box(g, x, 70 + 6 * k * k, -.2);
       }
       if (u < 1.85) { const k = (u - 1.5) / .35; return box(g, lerp(138, 168, k), lerp(76, 90, k) - 8 * Math.sin(Math.PI * k), -.2 * (1 - k)); }
-      const d = u - 1.85; dust(g, 168, 100, d); stand(g, 168 + 10 * sm(d / .3), 100);
+      const d = u - 1.85; nodust(g, 168, 100, d); stand(g, 168 + 10 * sm(d / .3), 100);
     });
 
   add('rail', 'Rail transfer', 'Extend the rail a little past the takeoff point to allow for a late jump. The dashed line is the extra rail.',
@@ -421,6 +440,56 @@
       if (u < press + .55) { const k = (u - press) / .55; return stand(g, lerp(110, 150, k), lerp(50, 88, k) + hop(k, 18)); }
       const d = u - press - .55, x = Math.min(190, 150 + 80 * d); sparks(g, x - 8, 88, u); stand(g, x, 88);
     });
+
+  /* ---------- the automatic juice ----------
+     juiced() samples a hero's pose over the last 0.6 s and the next 0.17 s (fn drawn into a context that ignores every
+     call), finds takeoffs, landings, skids, slides and fast runs from the motion of its bottom edge, then draws dust
+     for them and draws the hero with crouch, stretch, landing squash, air tilt and a speed trail. Pure function of u. */
+  const NG = new Proxy({}, { get: () => () => {}, set: () => true });
+  function juiced(g, fn, u, o = {}) {
+    const h = 1 / 60, N0 = 36, N1 = 10, umax = o.umax ?? P; u = Math.round(u * 60) / 60;
+    const X = [], B = [], SX = [], PS = [];
+    for (let i = -N0; i <= N1; i++) {
+      CAP = []; fn(NG, clamp(u + i * h, 0, umax - 1e-4)); const p = CAP[0] || [0, 0, 0, 1, 1]; CAP = null;
+      const [cx, cy, a, sx, sy] = p; PS.push(p); X.push(cx); SX.push(sx);
+      B.push(cy + S / 2 * (Math.abs(Math.cos(a)) * sy + Math.abs(Math.sin(a)) * sx));
+    }
+    const n = X.length, i0 = N0, vx = i => (X[i + 1] - X[i]) / h, vy = i => (B[i + 1] - B[i]) / h;
+    const ay = i => (vy(i) - vy(i - 1)) / h, inAir = i => i > 0 && i < n - 1 && ay(i) > 150;
+    const abs = i => Math.round((u + (i - i0) * h) * 60), sgn = v => v < 0 ? -1 : 1;
+    let land = null, take = null, nextTake = null, nextLand = null;
+    for (let i = 1; i < n - 1; i++) {
+      const a0 = vy(i - 1), a1 = vy(i), isLand = a0 > 50 && Math.abs(a1) < 15, isTake = Math.abs(a0) < 15 && a1 < -100;
+      if (i <= i0) { if (isLand) land = [i, a0]; if (isTake) take = [i, a1]; }
+      else { if (isTake && !nextTake) nextTake = [i, a1]; if (isLand && !nextLand) nextLand = [i, a0]; }
+    }
+    // dust: bursts on takeoff and landing, sprays while skidding and sliding, kicks while running fast
+    if (!o.noDust) for (let i = 1; i <= i0; i++) {
+      if (o.after && (u + (i - i0) * h) < o.after) continue;
+      const age = (i0 - i) * h, v = vx(i), f = abs(i), ground = Math.abs(vy(i)) < 15 && !inAir(i);
+      const a0 = vy(i - 1), a1 = vy(i);
+      if (a0 > 50 && Math.abs(a1) < 15) { const k = clamp(a0 / 260); burst(g, X[i], B[i], age, f, Math.round(12 + 16 * k), .8 + .7 * k); }
+      if (Math.abs(a0) < 15 && a1 < -100) burst(g, X[i], B[i], age, f, 10, .75, -sgn(v) * .4);
+      if (!ground || f % 2) continue;
+      const dec = sgn(v) * (v - vx(i - 1)) / h;
+      if (Math.abs(v) > 20 && dec < -300) for (let k = 0; k < 3; k++) mote(g, X[i] + sgn(v) * S * .4, B[i], age, f * 5 + k, sgn(v) * .6, .55, .8);
+      else if (SX[i] > 1.3 && Math.abs(v) > 20) for (let k = 0; k < 3; k++) mote(g, X[i] - sgn(v) * S * .5, B[i], age, f * 5 + k, -sgn(v) * .4, .55, .7);
+      else if (Math.abs(v) > 85 && f % 4 === 0) for (let k = 0; k < 2; k++) mote(g, X[i] - sgn(v) * S * .4, B[i], age, f * 5 + k, -sgn(v) * .5, .4, .55);
+    }
+    // body: crouch before a takeoff, stretch after it, squash and spring back on landing, tilt in the air
+    let sx = 1, sy = 1, tilt = 0, trail = null;
+    if (!o.noSquash) {
+      if (land && !(o.after && u - (i0 - land[0]) * h < o.after)) { const tL = (i0 - land[0]) * h; if (tL < .26) { const amt = .42 * clamp(land[1] / 260), q = tL / .26, f = (1 - q) ** 2 * Math.cos(q * 4.2); sx *= 1 + amt * f; sy *= 1 - amt * f; } }
+      if (take) { const tT = (i0 - take[0]) * h; if (tT < .18) { const st = .3 * (1 - tT / .18) ** 2; sy *= 1 + st; sx /= 1 + st; } }
+      if (nextTake) { const uT = (nextTake[0] - i0) * h; if (uT < .09) { const c = .26 * sm(1 - uT / .09); sy *= 1 - c; sx *= 1 + c * .7; } }
+    }
+    if (!o.noTilt && inAir(i0)) {
+      let a = i0, b = i0; while (a > 1 && inAir(a - 1)) a--; while (b < n - 2 && inAir(b + 1)) b++;
+      tilt = .24 * clamp(vx(i0) / 170, -1, 1) * sm(Math.min(i0 - a, b - i0) * h / .1);
+    }
+    if (!o.noTrail && inAir(i0) && Math.hypot(vx(i0), vy(i0)) > 220) trail = [PS[i0 - 6], PS[i0 - 4], PS[i0 - 2]];
+    JUICE = { a: tilt, sx, sy, trail }; fn(g, u); JUICE = null;
+  }
 
   /* ---------- the chain: one course, in world units, ground at y = 0 and up negative ---------- */
   const AL = Math.atan2(36, 40), CC = (-20 + 170 * Math.tan(AL)) / (170 * 170), END = 1060;
@@ -445,10 +514,7 @@
     r(215, -52, 14, 52);   // the tall block the held jump clears
     r(470, -72, 75, 57);   // the low overhang the slide passes under
   }
-  function chainFx(g, x) {   // dust on each landing and along the slide
-    [[330, 0], [690, 0], [930, -56]].forEach(([xl, y]) => { if (x >= xl && x < xl + 150) dust(g, xl, y, (x - xl) / 330); });
-    if (x > 450 && x < 570) dust(g, x - 16, 0, frac(x / 40) * .3, -1, 2);
-  }
+  function chainFx() {}   // dust comes from juiced()
   const heroAt = (g, x) => { const [cx, cy, a, sx, sy] = pose(x); box(g, cx, cy, a, sx, sy); };
   // timing: carrying momentum, one smooth run; stopping, each move ends at rest and the next starts from rest
   const V = END / (3.0 - .25 * (1 - Math.exp(-3.0 / .25)));
@@ -476,7 +542,8 @@
   };
 
   /* ---------- slide 1: the grid ---------- */
-  const scenes = {};
+  const scenes = {}, FLAT = new Set(['turn', 'match', 'facing', 'quick', 'carve']);
+  const OPT = { slope: { noTilt: true, noDust: true, noSquash: true }, swing: { noTilt: true, after: SW.tr + .02 }, rail: { noDust: true }, wallkick: { noTilt: true } };   // top-down and rear views: no automatic juice
   const COLS = 6, ROWS = 4, GAP = 10, TW = (W - GAP * (COLS - 1)) / COLS, TH = (H - GAP * (ROWS - 1)) / ROWS, HEAD = 24;
   const SC = Math.min(TW / LW, (TH - HEAD - 4) / LH), TILES = [...T, TILE_CHAIN];
   const rectOf = i => { const c = i % COLS, r = Math.floor(i / COLS); return [c * (TW + GAP), r * (TH + GAP), i === 22 ? TW * 2 + GAP : TW, TH]; };
@@ -484,8 +551,8 @@
     const x = xCarry(Math.min(u, CARRY_DUR)), cam = clamp(x - lw * .36, -60, 1160 - lw);
     g.save(); g.translate(-cam, 110);
     course(g);
-    if (ghost) { g.save(); g.globalAlpha = .3; heroAt(g, xStop(u)); g.restore(); }
-    g.globalAlpha = fadeIO(u); chainFx(g, x); heroAt(g, x);
+    if (ghost) { g.save(); g.globalAlpha = .3; juiced(g, (gg, uu) => heroAt(gg, xStop(uu)), u, { umax: STOP_DUR }); g.restore(); }
+    g.globalAlpha = fadeIO(u); juiced(g, (gg, uu) => heroAt(gg, xCarry(Math.min(uu, CARRY_DUR))), u, { umax: P });
     g.restore();
   }
   canvasDemo('grid', (s, cv, g) => {
@@ -512,8 +579,10 @@
         if (tc.wide) drawChainTile(g, u, st.ghost, tw / SC);
         else {
           tc.scene(g, u);
-          if (st.ghost) { g.save(); g.globalAlpha = .3; tc.hero(g, u, false); g.restore(); }
-          g.save(); tc.hero(g, u, true); g.restore();
+          const flat = FLAT.has(tc.id), o = OPT[tc.id] || {};
+          const draw = on => flat ? tc.hero(g, u, on) : juiced(g, (gg, uu) => tc.hero(gg, uu, on), u, o);
+          if (st.ghost) { g.save(); g.globalAlpha = .3; draw(false); g.restore(); }
+          g.save(); draw(true); g.restore();
         }
         g.restore();
         if (i === st.pick) { g.strokeStyle = C.navy; g.lineWidth = 3; g.beginPath(); g.roundRect(x + 1.5, y + 1.5, tw - 3, th - 3, 11); g.stroke(); }
@@ -549,7 +618,7 @@
         g.font = '700 15px Jost'; g.textAlign = 'right'; g.fillStyle = C.ink;
         g.fillText(t >= dur ? `finished in ${dur.toFixed(1)} s` : `${tt.toFixed(1)} s`, W - 14, y0 + 16);
         g.translate(W / 2 - 1200 * K / 2 + 60 * K, y0 + 124); g.scale(K, K);
-        course(g); chainFx(g, x); heroAt(g, x);
+        course(g); juiced(g, (gg, uu) => heroAt(gg, fx(uu)), t, { umax: DUR + 1 });
         g.restore();
       });
       // the two speed curves, with a playhead
