@@ -127,3 +127,6 @@ m7-sound/four-rules 4 reward m7-sound--four-rules-reward
 m7-sound/reactive-music 1 style m7-sound--reactive-music
 m7-sound/reactive-music 2 stealth m7-sound--reactive-music-stealth
 m2-audience/hard-check 2 ice m2-audience--soft-on-paper
+m9-game-feel/feel-the-move 1 grid m9-game-feel--feel-the-move
+m9-game-feel/feel-the-move 1 ghost m9-game-feel--feel-the-move-ghost
+m9-game-feel/feel-the-move 2 chain m9-game-feel--feel-the-move-chain
