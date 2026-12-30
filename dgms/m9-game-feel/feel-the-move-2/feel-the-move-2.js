@@ -38,18 +38,21 @@
   /* ---------- the twenty-one tiles ---------- */
   add2({ id: 'inertial', name: 'Inertial blending', T: 2.4, shadowY: 0,
     what: 'Switch animations straight away, then ease out the differences in pose and velocity so there’s no sudden pop.',
-    without: 'Without it, the ghost snaps from one pose and speed to the next on the frame the animation changes.',
+    without: 'Without it, the ghost snaps from one pose and speed to the next on the frame the animation changes: full speed at once, then a dead stop.',
     cam: cam3, world: grid0,
     trk: lazy(on => {
-      const n = Math.round(2.4 * RATE), arr = [], V = 5; let x = 0, v = -V, th = .3, w = 0;
+      // every 0.6 s the target jumps to the other side: a dash, a settle, a hold
+      const n = Math.round(2.4 * RATE), arr = [], X = 2.7, MOVE = .2; let x = -X, v = 0, th = 0, w = 0;
       for (let lap = 0; lap < 3; lap++) for (let i = 0; i < n; i++) {
-        const tv = i < n / 2 ? V : -V, tth = -.3 * sgn(tv);
-        if (on) { v += (tv - v) * (1 - Math.exp(-DT / .1)); w += ((tth - th) * 95 - w * 9) * DT; th += w * DT; } else { v = tv; th = tth; }
-        x += v * DT; if (lap === 2) arr.push({ p: [x, .5, 0], tilt: th, sx: 1 + Math.abs(v) * .012, sy: 1 - Math.abs(v) * .01 });
+        const t = i / RATE, k = Math.floor(t / .6), u = t - k * .6, d = k % 2 ? -1 : 1, tx = d * X;
+        if (on) {   // position chases the target on a spring, the lean chases the acceleration on a second one
+          const acc = (tx - x) * 330 - v * 27; v += acc * DT; x += v * DT;
+          w += ((-.0105 * acc - th) * 520 - w * 30) * DT; th += w * DT;
+        } else { const q = clamp(u / MOVE); x = -d * X + 2 * d * X * q; v = q < 1 ? 2 * d * X / MOVE : 0; th = q < 1 ? -.3 * d : 0; }
+        if (lap === 2) arr.push({ p: [x, .5, 0], tilt: clamp(th, -.6, .6), sx: 1 + Math.abs(v) * .008, sy: 1 - Math.abs(v) * .006 });
       }
-      const mid = (Math.max(...arr.map(a => a.p[0])) + Math.min(...arr.map(a => a.p[0]))) / 2; arr.forEach(a => { a.p[0] -= mid; });
       const tr = tab(2.4, [0, 0, 0], arr);
-      if (on) [0, 1.2].forEach((t0, k) => { for (let d = 0; d < .22; d += .03) puff(tr, t0 + d, [arr[Math.round((t0 + d) * RATE)].p[0] + (k ? .5 : -.5), 0, 0], 2, .7, [k ? .7 : -.7, 0, 0]); });
+      for (let k = 0; k < 4; k++) { const d = k % 2 ? -1 : 1; for (let u = 0; u < .1; u += .025) puff(tr, k * .6 + u, [-d * X - d * .4, 0, 0], on ? 3 : 2, .8, [-d * .7, 0, 0]); if (on) for (let u = .16; u < .3; u += .03) puff(tr, k * .6 + u, [d * X + d * .5, 0, 0], 2, .6, [d * .6, 0, 0]); }
       return finish(tr, { loop: true });
     }) });
 
@@ -81,10 +84,10 @@
     without: 'Without it, the stop always plays at the same length: the ghost overshoots the mark and has to slide back onto it.',
     cam: follow3(.3), world: () => [...gridL(9, -3, 3), { k: 'path', pts: [[-.75, .01, -.75], [.75, .01, -.75], [.75, .01, .75], [-.75, .01, .75], [-.75, .01, -.75]], stroke: NAVY, lw: 1.5 }],
     trk: P3(2.4, [9, 0, 0], (t, on) => {
-      const q = clamp(t / 1.3), acc = 9 * (6 - 12 * q) / 1.69 * (t < 1.3 ? 1 : 0);
-      const over = on ? 0 : 1.25 * sm((t - .85) / .4) * (1 - sm((t - 1.55) / .7));
-      return { p: [9 * sm(q) + over, .5, 0], tilt: -.012 * acc * (on ? 1 : .5) + (on ? 0 : .18 * sm((t - 1.3) / .1) * (1 - sm((t - 1.55) / .5))) };
-    }, (tr, on) => { for (let t = .95; t < 1.3; t += .04) puff(tr, t, [tr.x[Math.round(t * RATE)] + .5, 0, 0], on ? 2 : 1, .6, [.7, 0, 0]); }) });
+      const E = q => { q = clamp(q); return 1 - Math.pow(1 - q, 3) * (1 + 3 * q); }, xa = t => 9 * E(t / 1.3), acc = (xa(t + .03) - 2 * xa(t) + xa(t - .03)) / .0009;
+      const over = on ? 0 : 1.25 * sm((t - .75) / .4) * (1 - sm((t - 1.5) / .7));
+      return { p: [xa(t) + over, .5, 0], tilt: clamp(-.011 * acc, -.45, .45) * (on ? 1 : .5) + (on ? 0 : .18 * sm((t - 1.2) / .1) * (1 - sm((t - 1.5) / .5))) };
+    }, (tr, on) => { for (let t = .55; t < 1.1; t += .04) puff(tr, t, [tr.x[Math.round(t * RATE)] + .5, 0, 0], on ? 2 : 1, .6, [.7, 0, 0]); }) });
 
   const TA = { a: 2.3, b: .8, r: .95 };
   add2({ id: 'turnant', name: 'Turn anticipation', T: 4.8, shadowY: 0,
@@ -104,10 +107,10 @@
     without: 'Without it, the whole ghost freezes on the same frame, as if it had no weight above its feet.',
     cam: () => side(0, 1.7, 19), world: () => [floorLine(), ticks()],
     trk: P3(2.4, [0, 0, 0], (t, on) => {
-      const h = t < 1.2 ? 0 : 1, u = t - 1.2 * h, d = h ? -1 : 1, run = .55, xb = d * (u < run ? -3 + 6 * u / run : 3), a = u - run;
-      const th = u < run ? -.14 * sm(u / .08) : on ? -(.14 * Math.exp(-12 * a) + .5 * Math.exp(-4.6 * a) * Math.sin(11.5 * a)) : 0;
+      const h = t < 1.2 ? 0 : 1, u = t - 1.2 * h, d = h ? -1 : 1, run = .5, xb = d * (u < run ? -3 + 6 * Math.pow(u / run, 1.9) : 3), a = u - run;
+      const th = u < run ? -.2 * sm(u / .1) + .06 * sm((u - .25) / .25) : on ? -(.14 * Math.exp(-12 * a) + .5 * Math.exp(-4.6 * a) * Math.sin(11.5 * a)) : 0;
       return { p: onBase(xb, 0, d * th), tilt: d * th, sx: on && a > 0 ? 1 + .1 * Math.exp(-8 * a) : 1, sy: on && a > 0 ? 1 - .1 * Math.exp(-8 * a) : 1 };
-    }, (tr, on) => { [0, 1].forEach(h => { const d = h ? -1 : 1; for (let u = .5; u < .72; u += .025) puff(tr, h * 1.2 + u, [d * 3.5, 0, 0], on ? 3 : 2, .8, [d * .8, 0, 0]); }); }) });
+    }, (tr, on) => { [0, 1].forEach(h => { const d = h ? -1 : 1; for (let u = .45; u < .68; u += .025) puff(tr, h * 1.2 + u, [d * 3.5, 0, 0], on ? 3 : 2, .8, [d * .8, 0, 0]); }); }) });
 
   add2({ id: 'contact', name: 'Contact locking', T: 2.4,
     what: 'Keep a planted foot in place so it doesn’t slide as you turn.',
@@ -165,13 +168,14 @@
     without: 'Without it, touching the wall kills all of the ghost’s speed and it sticks there until the player steers away.',
     cam: follow3(.6, .3), world: () => [...gridL(12, -3, 4.5), block(3.6, 8.4, 0, 1.5, -1.4, -1.1)],
     trk: lazy(on => {
-      const n = Math.round(2.4 * RATE), arr = []; let x = -24, yaw = .54, z = 2.4;
+      const n = Math.round(2.4 * RATE), arr = []; let x = -24, yaw = .54, z = 2.4, vz = 3.3, vx = 5;
       for (let lap = 0; lap < 3; lap++) for (let i = 0; i < n; i++) {
-        const t = i / RATE, toward = t < 1.4, hit = toward && z <= -.6 + 1e-6;
-        z = toward ? Math.max(-.6, z - 3 * DT) : z + 3 * DT; if (i === 0) z = 2.4;
-        x += (hit && !on ? 0 : 5) * DT;
-        const ty = hit ? (on ? 0 : -.54) : toward ? -.54 : .54; yaw += (ty - yaw) * (1 - Math.exp(-DT / .06));
-        if (lap === 2) arr.push({ p: [x, .5, z], yaw, lean: on && hit ? .12 : 0 });
+        const t = i / RATE, toward = t < 1.4; vz += ((toward ? -3.3 : 3.3) - vz) * (1 - Math.exp(-DT / .07));
+        z += vz * DT; const hit = toward && z <= -.6; if (hit) { z = -.6; vz = 0; } if (i === 0) z = 2.4 - .16;
+        if (hit && !on) vx = 0; else vx += (5 - vx) * (1 - Math.exp(-DT / (on ? .01 : .16)));
+        x += vx * DT;
+        const ty = hit ? (on ? 0 : -.54) : Math.atan2(vz, 5); yaw += (ty - yaw) * (1 - Math.exp(-DT / .05));
+        if (lap === 2) arr.push({ p: [x, .5, z], yaw, lean: on ? (hit ? .12 : clamp((toward ? -3.3 : 3.3) - vz, -3, 3) * .09) : 0 });
       }
       const x0 = arr[0].p[0]; arr.forEach(a => { a.p[0] -= x0; });
       const tr = tab(2.4, [12, 0, 0], arr);
