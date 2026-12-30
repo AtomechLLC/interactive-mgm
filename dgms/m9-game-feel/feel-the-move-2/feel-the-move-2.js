@@ -90,7 +90,7 @@
     }, (tr, on) => { for (let t = .55; t < 1.1; t += .04) puff(tr, t, [tr.x[Math.round(t * RATE)] + .5, 0, 0], on ? 2 : 1, .6, [.7, 0, 0]); }) });
 
   const TA = { a: 2.3, b: .8, r: .95 };
-  add2({ id: 'turnant', name: 'Turn anticipation', T: 4.8, shadowY: 0,
+  add2({ id: 'turnant', zoom: 1.05, name: 'Turn anticipation', T: 4.8, shadowY: 0,
     what: 'Let the head and shoulders lead the way into a turn.',
     without: 'Without it, the ghost’s head stays locked to its body and only finds the corner once the body is already turning.',
     cam: () => orbit([0, .2, 0], 14, 36, 10.6, 235, 100, 76),
@@ -238,20 +238,33 @@
       return { p: [9.5 + 5 * .3075 + V * (b - .3075), .5, 0] };
     }, (tr, on) => { tr.jumps.push({ t: .58, dir: 1 }); if (on) { tr.lands.push({ t: 2.3075, imp: 17 }); puff(tr, .92, [4.9, 2.6, 0], 5, .5); puff(tr, 1.3, [5.2, 2.6, 0], 4, .5); } else { tr.lands.push({ t: 1.28, imp: 10 }); for (let t = .92; t < 1.25; t += .05) puff(tr, t, [4.95, tr.y[Math.round(t * RATE)], 0], 1, .4); } }, false) });
 
-  const PK = .22, pumpAt = (t, A, on) => {
-    const a = TAU * t / 2.4, x = A * Math.sin(a), th = Math.atan(2 * PK * x), b = mod(a, PI);
-    const sy = on ? 1 + .3 * Math.min(0, Math.sin(2 * a)) + .28 * Math.exp(-Math.pow((b - .22) / .3, 2)) : 1;
-    return { p: [x - .5 * Math.sin(th), PK * x * x + .5 * Math.cos(th), 0], tilt: th, sy, sx: 1 / Math.sqrt(sy) };
+  // a bead on a bowl y = k x^2 under gravity: it hangs at the top and whips through the bottom
+  const PK = .33, PA = 2.75;
+  const pumpTrack = on => {
+    const run = (g, c, steps, h) => { const xs = []; let x = -PA, v = 0; for (let i = 0; i < steps; i++) { const acc = -(4 * PK * PK * x * v * v + 2 * g * PK * x) / (1 + 4 * PK * PK * x * x) - c * v; v += acc * h; x += v * h; xs.push([x, v]); } return xs; };
+    // find the half period at g = 1, then pick g so that one swing takes 0.8 s
+    const probe = run(1, 0, 40000, .001); let th = probe.findIndex(([, v], i) => i > 100 && v <= 0) * .001; const g = (th / .8) * (th / .8);
+    const n = Math.round(1.6 * RATE), xs = on ? run(g, 0, n, DT) : run(g, .75, n, DT), arr = [];
+    for (let i = 0; i < n; i++) {
+      const [x, v] = xs[i], t = i / RATE, u = t % .8, slope = Math.atan(2 * PK * x), down = x * v < 0, sp = Math.abs(v) * Math.sqrt(1 + 4 * PK * PK * x * x);
+      // crouch on the way down, extend through the bottom, relax at the top
+      let sy = 1; if (on) { const cr = sm(u / .16) * (1 - sm((u - .34) / .08)), ex = sm((u - .34) / .08) * (1 - sm((u - .58) / .2)); sy = 1 - .4 * cr + .3 * ex; }
+      arr.push({ p: [x - .5 * Math.sin(slope), PK * x * x + .5 * Math.cos(slope), 0], tilt: slope, sy, sx: 1 / Math.pow(sy, .8), e: sp });
+    }
+    if (on) { const e = arr[n - 1].p, f = arr[0].p; f[0] = e[0]; f[1] = e[1]; }
+    const tr = tab(1.6, [0, 0, 0], arr);
+    if (on) [0, .8].forEach((t0, k) => { const d = k ? -1 : 1; for (let u = .3; u < .52; u += .02) { const [x] = xs[Math.round((t0 + u) * RATE)]; puff(tr, t0 + u, [x - d * .5, PK * x * x + .05, 0], 2, .6, [-d * .7, .2, 0]); } puff(tr, t0 + .04, [-d * PA, PK * PA * PA, 0], 2, .35, [d * .3, 0, 0]); });
+    return finish(tr, { loop: on });
   };
-  add2({ id: 'pump', name: 'Slope pumping', T: 2.4,
+  add2({ id: 'pump', name: 'Slope pumping', T: 1.6, zoom: 1,
     what: 'Crouch on the way down and extend through the bottom to gain speed up the other side.',
-    without: 'Without it, the ghost just rides the slope and never gets as high as it started.',
-    cam: () => side(0, 2.15, 17.5, 100, 80),
-    world: () => [{ k: 'path', pts: Array.from({ length: 41 }, (_, i) => { const x = -4.6 + 9.2 * i / 40; return [x, PK * x * x, 0]; }), stroke: NAVY, lw: 1.6 }],
-    trk: P3(2.4, [0, 0, 0], (t, on) => pumpAt(t, on ? 3.75 : 2.4, on), (tr, on) => { if (on) [0, 1.2].forEach((t0, k) => { for (let d = -.06; d < .12; d += .03) puff(tr, mod(t0 + d, 2.4), [(k ? -1 : 1) * 3.75 * Math.sin(TAU * d / 2.4) - (k ? -.5 : .5), .05, 0], 2, .55, [k ? .6 : -.6, 0, 0]); }); }) });
+    without: 'Without it, the ghost just rides the slope, and every swing ends lower than the one before.',
+    cam: () => side(0, 1.75, 27, 100, 78),
+    world: () => [{ k: 'path', pts: Array.from({ length: 41 }, (_, i) => { const x = -3.25 + 6.5 * i / 40; return [x, PK * x * x, 0]; }), stroke: NAVY, lw: 1.6 }],
+    trk: lazy(pumpTrack) });
 
   const CS = { a: 2.3, b: .75, r: 1.15 }, CPOST = [[CS.a, -CS.b], [CS.a, CS.b], [-CS.a, CS.b], [-CS.a, -CS.b]];
-  add2({ id: 'corner', name: 'Corner swing', T: 2.4, arrow: true, shadowY: 0,
+  add2({ id: 'corner', zoom: 1.05, name: 'Corner swing', T: 2.4, arrow: true, shadowY: 0,
     what: 'Swing around an anchor to take a tight turn without losing speed.',
     without: 'Without it, the ghost has to brake for every corner and build its speed back up on the straight.',
     cam: () => orbit([0, .2, 0], 14, 36, 10.8, 235, 100, 76),

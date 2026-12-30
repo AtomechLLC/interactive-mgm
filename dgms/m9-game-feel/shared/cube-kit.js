@@ -93,11 +93,11 @@
   }
   // smoke: each particle is a pure function of its age
   function puff(tr, t, p, n, pow = 1, bias = [0, 0, 0], gold = false) {
-    for (let i = 0; i < n; i++) {
+    for (let i = 0; i < n * 2; i++) {
       const a = rnd() * TAU, sp = (.6 + 2.2 * rnd()) * pow, r = rnd();
       let t0 = t + rnd() * .05, q = [p[0] + (rnd() - .5) * .5, p[1] + rnd() * .12, p[2] + (rnd() - .5) * .5];
       if (t0 >= tr.T) { t0 -= tr.T; q = sub(q, tr.L); } else if (t0 < 0) { t0 += tr.T; q = add(q, tr.L); }
-      tr.parts.push({ t0, p: q, v: [Math.cos(a) * sp + bias[0] * 2.4 * pow, (.25 + 1.3 * rnd()) * pow + bias[1] * 2, Math.sin(a) * sp * .6 + bias[2] * 2.4 * pow], life: .3 + .45 * rnd(), r: (.2 + .3 * rnd()) * (.75 + .3 * pow), kind: gold ? 2 : r < .16 ? 1 : 0 });
+      tr.parts.push({ t0, p: q, v: [Math.cos(a) * sp + bias[0] * 2.4 * pow, (.25 + 1.3 * rnd()) * pow + bias[1] * 2, Math.sin(a) * sp * .6 + bias[2] * 2.4 * pow], life: .28 + .5 * rnd(), r: (.12 + .26 * rnd()) * (.75 + .3 * pow), kind: gold ? 2 : r < .3 ? 1 : 0 });
     }
   }
   const SPR = ['138,128,112', '44,42,52', '255,185,81'].map(rgb => {
@@ -249,11 +249,24 @@
   const followSide = (y = 1.25, lead = .6, s = 21) => (u, hp, tr) => side(camAt(tr, u, 'cx') + lead, y, s);
   // derivatives of a formula, for leaning with acceleration
   const dd = (f, t, h = .03) => (f(t + h) - 2 * f(t) + f(t - h)) / (h * h), d1 = (f, t, h = .02) => (f(t + h) - f(t - h)) / (2 * h);
+  function groundRing(g, c, p, r, alpha) {
+    g.save(); g.globalAlpha *= alpha; g.strokeStyle = NAVY; g.lineWidth = 1.2;
+    if (c.ortho) { const [x, y] = scr(c, view(c, p)); g.beginPath(); g.ellipse(x, y, r * c.ortho, r * c.ortho * .2, 0, 0, TAU); g.stroke(); }
+    else { const pts = []; for (let i = 0; i <= 24; i++) pts.push([p[0] + Math.cos(i / 24 * TAU) * r, p[1] + .02, p[2] + Math.sin(i / 24 * TAU) * r]); path(g, c, pts, NAVY, 1.2); }
+    g.restore();
+  }
   /* ---------- drawing one tile, in its 200 x 136 frame ---------- */
   const LW = 200, LH = 136;
   function drawTile(g, tl, t, ghost) {
-    const u = mod(t, tl.T), tr = tl.trk(true), hp = pose(tr, u), cam = mkCam(tl.cam(u, hp, tr));
+    const u = mod(t, tl.T), tr = tl.trk(true), hp = pose(tr, u), cam = mkCam(tl.cam(u, hp, tr)), Z = tl.zoom || 1.3;
+    g.save(); g.translate(cam.cx, cam.cy + 6); g.scale(Z, Z); g.translate(-cam.cx, -cam.cy - 6);
     drawItems(g, cam, tl.world(u, tr), tl.L);
+    // a ring on the ground under every hard landing
+    tr.lands.forEach(l => {
+      if (l.quiet || l.imp < 12) return; let a = u - l.t, sh = 0; if (a < 0) { a += tl.T; sh = 1; } if (a > .3) return;
+      const ps = pose(tr, l.t); let f = l.foot || [ps.p[0], ps.p[1] - .5 * Math.cos(ps.tilt), ps.p[2]]; if (sh && tl.L) f = sub(f, tl.L);
+      groundRing(g, cam, f, .55 + (2.2 + l.imp * .07) * a, (1 - a / .3) * .8);
+    });
     if (ghost) {
       const gt = tl.trk(false), gp = pose(gt, u), far = Math.hypot(gt.x[gt.n - 1] - tr.x[tr.n - 1], gt.y[gt.n - 1] - tr.y[tr.n - 1]) > .4;
       g.save(); g.globalAlpha = .32 * (far ? clamp((tl.T - u) / .18) : 1);
@@ -263,9 +276,10 @@
     smoke(g, cam, tr, u);
     // a smear on the fastest frames
     const pv = pose(tr, u - .02), sp = Math.hypot(hp.p[0] - pv.p[0], hp.p[1] - pv.p[1], hp.p[2] - pv.p[2]) / .02;
-    if (sp > 10.5) [.036, .018].forEach((d, i) => { g.save(); g.globalAlpha = .13 + .1 * i; hero(g, cam, pose(tr, u - d), tl.arrow); g.restore(); });
+    if (sp > 4.5) { const k = clamp((sp - 4.5) / 7), n = 6, base = g.globalAlpha; for (let i = n; i >= 1; i--) { g.globalAlpha = base * .2 * k * (1 - (i - 1) / n); hero(g, cam, pose(tr, u - i * .0085), tl.arrow); } g.globalAlpha = base; }
     hero(g, cam, hp, tl.arrow, tl.shadowY);
     tl.over && tl.over(g, cam, u, true, hp);
+    g.restore();
     tl.hud && tl.hud(g, u, tr);
   }
 
@@ -313,5 +327,5 @@
   }
   window.__seek = (t, which = 'grid') => which === 'ghost' ? scenes.grid.seek(t, true) : scenes[which].seek(t);
   window.__dur = (which = 'grid') => (which === 'ghost' ? scenes.grid : scenes[which]).dur();
-  window.CUBE = { $, canvasDemo, say, C, clamp, lerp, W, H, TAU, PI, NAVY, RED, LINE, FACE, SLAB, sm, mod, inr, sgn, backOut, rnd, add, sub, mul, dot, cross, norm, rot, I3, mkCam, side, orbit, view, scr, NEAR, clipPoly, poly, seg, path, FACES, box, RATE, CH, newTrack, pose, puff, SPR, smoke, finish, camAt, param, G, J, simulate, appr, GROUND, slab, block, floorLine, ticks, gridLines, drawItems, hero, T, add2, lazy, simT, followSide, dd, d1, LW, LH, drawTile, scenes, gridScene };
+  window.CUBE = { $, canvasDemo, say, C, clamp, lerp, W, H, TAU, PI, NAVY, RED, LINE, FACE, SLAB, sm, mod, inr, sgn, backOut, rnd, add, sub, mul, dot, cross, norm, rot, I3, mkCam, side, orbit, view, scr, NEAR, clipPoly, poly, seg, path, FACES, box, RATE, CH, newTrack, pose, puff, SPR, smoke, finish, camAt, param, G, J, simulate, appr, GROUND, slab, block, floorLine, ticks, gridLines, drawItems, hero, T, add2, lazy, simT, followSide, dd, d1, LW, LH, drawTile, scenes, gridScene, groundRing };
 })();

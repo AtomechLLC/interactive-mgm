@@ -27,7 +27,7 @@
 
   const mmP = t => { const a = TAU * t / 4.8; return [4.6 * Math.sin(a), .5, 2.3 * Math.sin(2 * a)]; };
   const mmYaw = t => { const a = mmP(t - .02), b = mmP(t + .02); return Math.atan2(b[2] - a[2], b[0] - a[0]); };
-  add2({ id: 'match', name: 'Motion matching', T: 4.8, arrow: true, shadowY: 0,
+  add2({ id: 'match', zoom: 1.05, name: 'Motion matching', T: 4.8, arrow: true, shadowY: 0,
     what: 'Find an animation that fits the current pose and the player’s intended path. The hollow dots are the path the stick asks for; the filled dots are the path just travelled.',
     without: 'Without it, the ghost snaps to the nearest of eight directions and never leans: one clip per stick direction.',
     cam: (u, hp) => orbit([hp.p[0] * .8, .3, hp.p[2] * .8], 0, 52, 8.6, 235, 100, 74), world: () => gridLines(-9, 9, -6, 6),
@@ -52,7 +52,7 @@
       return { p: [x - Math.sin(a) * .5, y + .5 * Math.cos(a), 0], tilt: a };
     }), { loop: true })) });
 
-  add2({ id: 'facing', name: 'Independent facing', T: 4.8, arrow: true, shadowY: 0,
+  add2({ id: 'facing', zoom: 1.05, name: 'Independent facing', T: 4.8, arrow: true, shadowY: 0,
     what: 'Let the player circle an enemy while keeping their aim on them.',
     without: 'Without it, the ghost faces where it walks and looks away from the target for half of every lap.',
     cam: () => orbit([0, .3, 0], 12, 38, 9.6, 235, 100, 72),
@@ -70,7 +70,7 @@
     }) });
 
   const anX = t => t < 2.3 ? -3 + 6.45 * (1 - Math.pow(1 - t / 2.3, 2.4)) : t < 2.85 ? 3.45 : t < 3.75 ? 3.45 - 6.45 * (.5 - .5 * Math.cos(PI * Math.pow((t - 2.85) / .9, .8))) : -3;
-  add2({ id: 'analog', name: 'Analog speed', T: 4.8, shadowY: 0,
+  add2({ id: 'analog', zoom: 1.05, name: 'Analog speed', T: 4.8, shadowY: 0,
     what: 'Leave enough range on the stick to walk right up to a ledge without breaking into a run. The bar is how far the stick is pushed.',
     without: 'Without it, the stick is either off or fully on: the ghost runs at full speed and goes over the edge.',
     cam: () => orbit([0, .2, 0], 16, 20, 11.2, 235, 100, 76), world: () => [slab(-4, 4, 0, .4, -1, 1)],
@@ -86,7 +86,7 @@
       return finish(tr, { loop: on });
     }) });
 
-  add2({ id: 'quick', name: 'Quick turns', T: 2.4, arrow: true, shadowY: 0,
+  add2({ id: 'quick', zoom: 1.05, name: 'Quick turns', T: 2.4, arrow: true, shadowY: 0,
     what: 'Use them sparingly, as they can take away from organic movement, but they add a lot to feeling responsive.',
     without: 'Without it, the ghost has to swing round in a wide arc before it can head back.',
     cam: () => orbit([0, .3, 0], 16, 30, 10.2, 235, 100, 74), world: () => gridLines(-7.5, 7.5, -4.5, 4.5),
