@@ -259,6 +259,7 @@ Genre breakdowns (Blog Posts):
 | `blog-posts--genre-matrix.svg` | [abacus](https://game-icons.net/1x1/delapouite/abacus.html) | Delapouite |
 | `dgms--m9-game-feel--sell-the-hit.svg` | [sword-slice](https://game-icons.net/1x1/lorc/sword-slice.html) | Lorc |
 | `dgms--m9-game-feel--feel-the-move.svg` | [sprint](https://game-icons.net/1x1/lorc/sprint.html) | Lorc |
+| `dgms--m9-game-feel--feel-the-move-2.svg` | [jump-across](https://game-icons.net/1x1/delapouite/jump-across.html) | Delapouite |
 | `level-design.svg` | [open-book](https://game-icons.net/1x1/lorc/open-book.html) | Lorc |
 | `level-design--layout.svg` | [treasure-map](https://game-icons.net/1x1/lorc/treasure-map.html) | Lorc |
 | `level-design--metrics.svg` | [brick-wall](https://game-icons.net/1x1/delapouite/brick-wall.html) | Delapouite |

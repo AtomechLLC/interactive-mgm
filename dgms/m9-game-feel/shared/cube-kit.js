@@ -121,10 +121,10 @@
   function finish(tr, o = {}) {
     const n = tr.n, at = t => mod(Math.round(t * RATE), n), foot = i => [tr.x[i], tr.y[i] - .5, tr.z[i]];
     const span = (t0, d, f) => { const a = Math.round(t0 * RATE), m = Math.round(d * RATE); for (let i = 0; i < m; i++) { const j = a + i; if (!o.loop && (j < 0 || j >= n)) continue; f(mod(j, n), i / m); } };
-    tr.lands.forEach(({ t, imp, quiet }) => {
+    tr.lands.forEach(({ t, imp, quiet, foot: at0 }) => {
       const amt = .55 * clamp(imp / 20), i = at(t);
       if (!quiet) span(t, .34, (j, q) => { const f = (1 - q) * (1 - q) * Math.cos(q * 6.2); tr.sy[j] *= 1 - amt * f; tr.sx[j] *= 1 + amt * f; });
-      puff(tr, t, foot(i), Math.round(5 + imp * .8), .55 + imp / 22);
+      puff(tr, t, at0 || foot(i), Math.round(5 + imp * .8), .55 + imp / 22);
     });
     tr.jumps.forEach(({ t, quiet, dir = 0 }) => {
       if (!quiet) {
@@ -160,7 +160,7 @@
     const topY = (p, x) => p.y + (p.y1 != null ? (p.y1 - p.y) * clamp((x - p.x0) / (p.x1 - p.x0)) : 0) + (p.dyn ? s.lift : 0);
     s.on = plats.find(p => p.y1 == null && !p.dyn && s.x >= p.x0 && s.x <= p.x1 && Math.abs(p.y) < .01);
     const rec = [], ev = [], airs = []; let air = null, t0 = null, org = 0;
-    const api = { jump(v, spin = 0, tilt = .2, quiet = false) { if (s.on && s.on.dyn && s.tech) v += s.liftV; s.vy = v; s.g = false; s.on = null; ev.push({ t: s.t, k: 'jump', quiet, dir: sgn(s.vx) }); air = { a: s.t, spin, tilt, dir: sgn(s.vx || 1) }; airs.push(air); } };
+    const api = { jump(v, spin = 0, tilt = .2, quiet = false) { if (s.on && s.on.dyn && s.tech) v += s.liftV; if (air) air.b = s.t; s.vy = v; s.g = false; s.on = null; ev.push({ t: s.t, k: 'jump', quiet, dir: sgn(s.vx) }); air = { a: s.t, spin, tilt, dir: sgn(s.vx || 1) }; airs.push(air); } };
     for (let step = 0; step < RATE * 60; step++) {
       const t = s.t = step * dt, c0 = s.cyc;
       if (L) { s.cyc = Math.floor((s.x - (o.x0 || 0)) / L); if (s.cyc !== c0) s.st = {}; }
@@ -257,7 +257,7 @@
     if (ghost) {
       const gt = tl.trk(false), gp = pose(gt, u), far = Math.hypot(gt.x[gt.n - 1] - tr.x[tr.n - 1], gt.y[gt.n - 1] - tr.y[tr.n - 1]) > .4;
       g.save(); g.globalAlpha = .32 * (far ? clamp((tl.T - u) / .18) : 1);
-      tl.extra && tl.extra(g, cam, u, false, gp); hero(g, cam, gp, tl.arrow); g.restore();
+      tl.extra && tl.extra(g, cam, u, false, gp); hero(g, cam, gp, tl.arrow); tl.over && tl.over(g, cam, u, false, gp); g.restore();
     }
     tl.extra && tl.extra(g, cam, u, true, hp);
     smoke(g, cam, tr, u);
@@ -265,6 +265,7 @@
     const pv = pose(tr, u - .02), sp = Math.hypot(hp.p[0] - pv.p[0], hp.p[1] - pv.p[1], hp.p[2] - pv.p[2]) / .02;
     if (sp > 10.5) [.036, .018].forEach((d, i) => { g.save(); g.globalAlpha = .13 + .1 * i; hero(g, cam, pose(tr, u - d), tl.arrow); g.restore(); });
     hero(g, cam, hp, tl.arrow, tl.shadowY);
+    tl.over && tl.over(g, cam, u, true, hp);
     tl.hud && tl.hud(g, u, tr);
   }
 
