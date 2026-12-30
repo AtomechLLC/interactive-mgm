@@ -36,7 +36,7 @@
   const LEAN = 1;    // sign that tips the top of the cube toward the inside of a left-hand (yaw increasing) turn
 
   /* ---------- the twenty-one tiles ---------- */
-  add2({ id: 'inertial', name: 'Inertial blending', T: 2.4, shadowY: 0,
+  add2({ id: 'inertial', zoom: 1.08, name: 'Inertial blending', T: 2.4, shadowY: 0,
     what: 'Switch animations straight away, then ease out the differences in pose and velocity so there’s no sudden pop.',
     without: 'Without it, the ghost snaps from one pose and speed to the next on the frame the animation changes: full speed at once, then a dead stop.',
     cam: cam3, world: grid0,
@@ -57,7 +57,7 @@
     }) });
 
   const L8 = a => [3.6 * Math.sin(a), 1.7 * Math.sin(2 * a)];
-  add2({ id: 'lean', name: 'Procedural leaning', T: 2.4, arrow: true, shadowY: 0,
+  add2({ id: 'lean', zoom: 1.08, name: 'Procedural leaning', T: 2.4, arrow: true, shadowY: 0,
     what: 'Use speed and turn radius to work out how far the character leans into a turn.',
     without: 'Without it, the ghost stays bolt upright through every bend, like a piece sliding on a board.',
     cam: cam3, world: grid0,
