@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Feel the Move · Directing Game Mechanics</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/deck.css">
+<link rel="stylesheet" href="../../../assets/kit.css">
+<link rel="stylesheet" href="../../shared/dgms.css">
+<script>
+  window.DECK = { title: 'Directing Game Mechanics · Module 9 · Feel the Move', home: '../index.html', audio: false, cues: null };
+</script>
+<script src="notes.js"></script>
+<style>
+  .sh-pick { background: #fffaf0; border-left: 5px solid var(--navy); border-radius: 8px; padding: 10px 12px; margin-top: 8px; }
+  .sh-pick b { font-family: Montserrat, sans-serif; font-weight: 800; font-size: 18px; display: block; margin-bottom: 4px; }
+  .sh-pick p { margin: 0; font-size: 16px; line-height: 1.38; color: var(--ink); }
+  .sh-pick p + p { margin-top: 6px; color: var(--muted); font-size: 15px; }
+</style>
+</head>
+<body>
+<div class="viewport"><div class="stage">
+
+<!-- source: an animated reference grid of movement techniques (a plain cube per cell), rebuilt in the course palette -->
+<section class="slide" data-title="Twenty-two ways to move" data-demo="grid">
+  <div class="kicker">movement feel · a cube, one technique per tile</div>
+  <h2 class="sm">Twenty-two ways to <span class="accent">feel the move</span></h2>
+  <div class="mt-wrap">
+    <canvas class="demo" width="1040" height="585" aria-label="Twenty-three tiles. In each, a blue cube performs one movement technique, from turning in place to chaining moves together."></canvas>
+    <div class="mt-side">
+      <div class="row wrap"><button class="btn fm-play on">❚❚ Pause</button><button class="btn fm-ghost">Ghost: without it</button></div>
+      <div class="sh-pick"></div>
+      <p class="src">Click any tile for what it does. The ghost plays the same move without the technique. Idea: Daniel Davis’s <a href="https://www.linkedin.com/in/daniel-davis-36670a410/recent-activity/all/" target="_blank" rel="noopener">movement grid</a> (LinkedIn), redrawn in the course style.</p>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-title="One momentum" data-demo="chain">
+  <div class="kicker">movement feel · chaining moves</div>
+  <h2 class="sm">One momentum, <span class="accent">or a list of moves</span></h2>
+  <div class="mt-wrap">
+    <canvas class="demo" width="1040" height="585" aria-label="The same chain of moves played twice on one course: once carrying momentum, once stopping after each move, with both speed curves below."></canvas>
+    <div class="mt-side">
+      <div class="row wrap"><button class="btn ch-play on">❚❚ Pause</button><button class="btn ch-restart">↺ Restart</button><button class="btn ch-slow">Half speed</button></div>
+      <p class="mt-out ch-out"></p>
+      <p class="src">The positions are the same in both runs; only the timing between moves differs. Idea: Daniel Davis’s <a href="https://www.linkedin.com/in/daniel-davis-36670a410/recent-activity/all/" target="_blank" rel="noopener">movement grid</a> (LinkedIn), redrawn in the course style.</p>
+    </div>
+  </div>
+</section>
+
+</div></div>
+<script src="../../../assets/deck.js"></script>
+<script src="../../../assets/kit.js"></script>
+<script src="../../shared/topdown.js"></script>
+<script src="../shared/cube-kit.js"></script>
+<script src="feel-the-move.js"></script>
+</body>
+</html>
